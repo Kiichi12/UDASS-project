@@ -1,0 +1,28 @@
+1. Rein++: Efficient Generalization and Adaptation for Semantic Segmentation with Vision Foundation Models https://arxiv.org/abs/2508.01667
+2. PADCLIP: Pseudo-labeling with Adaptive Debiasing in CLIP for Unsupervised Domain Adaptation https://openaccess.thecvf.com/content/ICCV2023/html/Lai_PADCLIP_Pseudo-labeling_with_Adaptive_Debiasing_in_CLIP_for_Unsupervised_Domain_ICCV_2023_paper.html
+3. Exploring Universal Domain Adaptation with CLIP Models: A Calibration Method https://www.mdpi.com/1099-4300/27/12/1213
+4. Rethinking Domain Adaptation and Generalization in the ERA Of Clip https://ieeexplore.ieee.org/abstract/document/10647766
+
+How to use these for your project
+Given your goal (GTA5→Cityscapes semantic segmentation with UDA):
+
+For method design:
+
+Take Rein++ as your primary segmentation/UDA+VFM+PEFT reference.
+​
+
+Combine its PEFT token idea with pseudo‑label strategies from:
+
+PADCLIP (adaptive debiasing + CFM to avoid forgetting)
+
+Rethinking‑CLIP (pseudo‑label self‑training + PEFT on CLIP)
+​
+
+For related work section:
+
+Cite Rein++ as “VFM+PEFT+UDA for semantic segmentation”.
+​
+
+Cite PADCLIP and Rethinking‑CLIP as “VFM+PEFT/UDA with pseudo‑labeling in classification tasks, inspiring similar designs for segmentation.”
+
+Optionally add the UniDA‑CLIP paper for CLIP‑Adapter style PEFT references.

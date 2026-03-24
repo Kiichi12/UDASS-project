@@ -1,0 +1,681 @@
+\documentclass[16pt, aspectration=169]{beamer}
+\usepackage{graphicx} % Required for inserting images
+\usetheme{Copenhagen}
+\usecolortheme{seahorse}
+\title{DDoS Mitigation using AI in SDN}
+\author{Anirudh Nambiar B230629CS}
+\date{2 February 2025}
+
+\setbeamercovered{transparent}
+\setbeamertemplate{headline}{}
+
+\begin{document}
+
+\maketitle
+
+\section{Introduction to SDN}
+\subsection{3 Layer network model of SDN}
+    \subsubsection{Application Layer}
+    \subsubsection{Control Layer}
+    \subsubsection{Data Layer}
+\subsection{Interfaces}
+    \subsubsection{Northbound Interface}
+    \subsubsection{Southbound Interface}
+    \subsubsection{East-West Interface}
+\subsection{Different Architectures}
+    \subsubsection{Pure SDN}
+    \subsubsection{Hybrid SDN}
+\subsection{Topology Discovery in SDN}
+    \subsubsection{Topology Discovery in Pure SDN}
+    \subsubsection{Topology Discovery in Hybrid SDN}
+\subsection{OpenFlow}
+
+
+\section{Problem Statement}
+\subsection{Single Point of Failure}
+\subsection{BottleNeck}
+\subsection{DDoS Attacks in Pure and Hybrid SDN}
+    \subsubsection{High Rate Network Protocol based}
+    \subsubsection{Low Rate Application based}
+    \subsubsection{Slow rate TCAM DDoS Attack}
+    
+
+\section{Motivation}
+\subsection{Speed}
+\subsection{Efficiency}
+\subsection{Reliability}
+\subsection{Adaptability}
+
+
+\section{Existing Solutions}
+\subsection{Statistical Methods}
+\subsection{Standard ML}
+\subsection{Deep Learning}
+
+
+\section{Research Gaps Found}
+\subsection{Dataset Limitation}
+\subsection{Mitigation vs Detection}
+\subsection{Real Time latency}
+
+
+\begin{frame}{Outline}
+   \tableofcontents[sections={1}]
+\end{frame}
+\begin{frame}{Outline}
+    \tableofcontents[sections={2-3}]
+\end{frame}
+\begin{frame}{Outline}
+    \tableofcontents[sections={4-5}]
+\end{frame}
+
+% ============================================================
+%  SECTION 1 — Introduction to SDN
+% ============================================================
+
+% --- SDN Intro ---
+\begin{frame}{What is SDN?}
+    \begin{itemize}
+        \item \textbf{What?} Software Defined Networking (SDN) is a network architecture that decouples the \textit{control plane} (decision-making) from the \textit{data plane} (packet forwarding), enabling centralized, programmable network management.
+        \item \textbf{Where?} Used in data centers, cloud infrastructure, enterprise WANs and telecommunications backbone networks.
+        \item \textbf{Why?} Traditional networks are rigid and hardware-dependent. SDN enables dynamic configuration, faster response to traffic changes, and simplified network management through software.
+    \end{itemize}
+\end{frame}
+
+% --- 3 Layer Model ---
+\begin{frame}{3 Layer Network Model of SDN}
+    \begin{itemize}
+        \item \textbf{Application Layer} — Network applications and services (e.g., firewalls, load balancers, traffic monitors) that communicate policies to the controller via the Northbound Interface.
+        \item \textbf{Control Layer} — The logically centralized SDN controller; acts as the network OS. Manages flow rules, topology, and communicates downward to switches via the Southbound Interface.
+        \item \textbf{Data Layer} — Programmable forwarding devices (switches/routers) that forward packets based on flow rules installed by the controller. Stores rules in TCAM/CAM memory for O(1) lookup.
+    \end{itemize}
+\end{frame}
+
+% --- Application Layer ---
+\begin{frame}{Application Layer}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.5\linewidth]{images/Application_layer.png}
+        \caption{Application Layer}
+        \label{fig:app_layer}
+    \end{figure}
+    The application layer allows the development of network applications and services that leverage the programmability and flexibility of the data and control layers through the northbound API.
+    It provides a user-friendly interface to configure network policies, view network statistics, and troubleshoot network issues.
+\end{frame}
+
+% --- Control Layer ---
+\begin{frame}{Control Layer}
+    Consists of a logically centralized controller — the network operating system that manages and controls activities of devices in the data layer.
+
+    Provides a single point of control and programmability for the entire network. Typically consists of:
+    \begin{itemize}
+        \item SBI Module, Packet Parser, Event Handler
+        \item Core Services, Internal Network Application
+        \item Network State Database, NBI Module, E-W API Module
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Overview of SDN Controller}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.5\linewidth]{images/SDN_Controller.png}
+        \caption{Overview of SDN Controller}
+        \label{fig:sdn_controller}
+    \end{figure}
+\end{frame}
+
+% --- Data Layer ---
+\begin{frame}{Data Layer}
+    Data layer consists of programmable switches, each containing a flow table and SBI module.
+    \begin{itemize}
+        \item \textbf{SBI Module} — Handles interaction between the switch and controller.
+        \item \textbf{Flow Table} — Stores flow rules generated by the controller. Each flow entry has:
+            \begin{itemize}
+                \item \textit{Matching fields} — packet header compared against rule entries
+                \item \textit{Action} — how the packet is processed
+                \item \textit{Counter} — incremented on each match
+            \end{itemize}
+        \item Rules with conflicting matching fields are resolved by \textbf{priority}.
+        \item Flow tables stored in \textbf{CAM/TCAM} memory — O(1) lookup time.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Packet Forwarding Process in Data Layer}
+    \begin{figure}
+        \centering
+        \includegraphics[width=1\linewidth]{images/Packet_forwarding_process_data_layer_in_SDN.png}
+        \caption{Packet Forwarding Process in SDN Data Layer}
+        \label{fig:pkt_fwd}
+    \end{figure}
+\end{frame}
+
+% --- Interfaces ---
+\begin{frame}{Interfaces in SDN}
+    \begin{itemize}
+        \item \textbf{Northbound Interface (NBI)} — API between the \textit{Application Layer} and the \textit{Controller}. Allows applications to express high-level network policies (e.g., REST APIs, intent-based APIs).
+        \item \textbf{Southbound Interface (SBI)} — API between the \textit{Controller} and \textit{Data Layer} switches. Carries flow rule installation and statistics collection. OpenFlow is the most widely used SBI protocol.
+        \item \textbf{East-West Interface} — API between \textit{multiple controllers} in a distributed SDN deployment. Enables controller synchronization, state sharing, and coordinated decision-making across domains (e.g., ONOS clustering).
+    \end{itemize}
+\end{frame}
+
+% --- OpenFlow ---
+\begin{frame}{OpenFlow}
+    OpenFlow is the most widely adopted \textbf{Southbound Interface protocol} in SDN.
+    \begin{itemize}
+        \item Establishes a secure communication channel (TLS/TCP) between the controller and each switch.
+        \item The controller maintains one OpenFlow module \textit{per switch}; each switch has a single module.
+        \item Communication is done via \textbf{OpenFlow messages}:
+            \begin{itemize}
+                \item \textit{Packet\_in} — switch forwards unmatched packet to controller
+                \item \textit{Flow\_mod} — controller installs/modifies flow rules on switch
+                \item \textit{Packet\_out} — controller instructs switch to forward a packet
+            \end{itemize}
+    \end{itemize}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.5\linewidth]{images/OpenFlow_Packet_header.png}
+        \caption{OpenFlow Packet Header}
+        \label{fig:of_header}
+    \end{figure}
+\end{frame}
+
+% --- SDN Architectures ---
+\begin{frame}{SDN Architectures}
+    Controllers offer programmability, virtualization, centralized monitoring, and dynamic network control, simplifying network management.
+
+    \textbf{Scalability} is addressed using a physically distributed but logically centralized control layer.
+
+    Two main architecture types:
+    \begin{itemize}
+        \item \textbf{Pure SDN} — All devices are SDN-capable; fully controlled by the SDN controller.
+        \item \textbf{Hybrid SDN} — Mix of SDN switches and legacy network devices; controller directly manages only SDN switches.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Pure SDN Architecture}
+    Pure SDN is classified into:
+    \begin{itemize}
+        \item \textbf{Centralized SDN} — Single controller manages all switches.
+        \item \textbf{Distributed SDN} — Multiple controllers share control (Flat, Hierarchical, or Blended).
+    \end{itemize}
+    \begin{figure}
+        \centering
+        \includegraphics[width=1\linewidth]{images/symbols_pure_sdn.png}
+        \caption{Symbols}
+        \label{fig:pure_symbols}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Pure SDN Architecture}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.9\linewidth]{images/Centralized_architecture_pure_sdn.png}
+                \caption{Centralized Architecture}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.65\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=1\linewidth]{images/Flat_architecture_pure_sdn.png}
+                \caption{Flat Architecture}
+            \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Pure SDN Architecture}
+    \begin{columns}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.5\linewidth]{images/Hierarchical_pure_sdn.png}
+                \caption{Hierarchical Architecture}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.75\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.7\linewidth]{images/blended_pure_sdn.png}
+                \caption{Blended Architecture}
+            \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+\begin{frame}{Hybrid SDN Architecture}
+    In Hybrid SDN, the network consists of both SDN switches and legacy network devices. The controller is directly connected to only SDN switches.
+    \begin{figure}
+        \centering
+        \includegraphics[width=1\linewidth]{images/Symbols_hybrid_sdn.png}
+        \caption{Symbols}
+        \label{fig:hybrid_symbols}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Hybrid SDN Architecture}
+    \begin{columns}
+        \begin{column}{0.6\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.85\linewidth]{images/sdn_and_nonSdn_island.png}
+                \caption{SDN/Non-SDN Island}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.5\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.85\linewidth]{images/Agent_based_hybrid_sdn.png}
+                \caption{Agent Based Hybrid SDN}
+            \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+\begin{frame}{Hybrid SDN Architecture}
+    \begin{columns}
+        \begin{column}{0.6\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.6\linewidth]{images/Edge_placement_hybrid_sdn.png}
+                \caption{Edge Placement Hybrid SDN}
+            \end{figure}
+        \end{column}
+        \begin{column}{0.55\textwidth}
+            \begin{figure}
+                \centering
+                \includegraphics[width=0.7\linewidth]{images/Overlay_based_hybrid_sdn.png}
+                \caption{Overlay Based Hybrid SDN}
+            \end{figure}
+        \end{column}
+    \end{columns}
+\end{frame}
+
+% --- Topology Discovery ---
+\begin{frame}{Topology Discovery in Pure SDN}
+    Topology Discovery consists of 3 steps:
+    \begin{itemize}
+        \item \textbf{Switch Discovery} — When a switch connects to a controller, it sends its MAC address and port information; the controller registers it.
+        \item \textbf{Switch-to-Switch Connection Discovery} — The controller periodically sends \textbf{LLDP} packets to learn the interconnections between switches.
+        \item \textbf{Host Discovery} — When a host sends its first packet (DHCP, ARP, or IP), the switch forwards it to the controller, which records the host's switch port (\textit{host\_port}).
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Topology Discovery in Pure SDN}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.8\linewidth]{images/Topology_Discovery_in_pure_sdn.png}
+        \caption{Topology Discovery in Pure SDN}
+        \label{fig:topo_pure}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Topology Discovery in Hybrid SDN}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.75\linewidth]{images/Hybrid_SDN_Lan.png}
+        \caption{Hybrid SDN LAN}
+        \label{fig:hybrid_lan}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Topology Discovery in Hybrid SDN — OSPF/ISP}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.6\linewidth]{images/Hybrid_sdn_ospf.png}
+        \caption{Hybrid SDN OSPF/ISP}
+        \label{fig:hybrid_ospf}
+    \end{figure}
+\end{frame}
+
+% ============================================================
+%  SECTION 2 — Problem Statement
+% ============================================================
+
+% --- Single Point of Failure ---
+\begin{frame}{Single Point of Failure}
+    The centralized SDN controller, while powerful, introduces a critical vulnerability — it is a \textbf{Single Point of Failure (SPOF)}.
+    \begin{itemize}
+        \item If the controller becomes unavailable, the \textbf{entire network loses its decision-making capability} — switches can only act on existing flow rules.
+        \item Switches in pure SDN have \textbf{no fallback routing logic} — new flows cannot be handled without the controller.
+        \item Makes the controller a \textbf{prime target for DDoS attacks} — taking it down effectively paralyzes the network.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Single Point of Failure (contd.)}
+    \begin{itemize}
+        \item \textbf{Distributed controllers} partially mitigate this — multiple controllers share the control plane.
+        \item However, distribution introduces \textbf{synchronization overhead} — controllers must maintain a consistent global network view, adding latency and complexity.
+        \item \textbf{East-West interface} is responsible for this synchronization, and it itself can become a bottleneck under high load.
+        \item In \textbf{Hybrid SDN}, legacy devices can continue operating independently, reducing SPOF impact — but at the cost of reduced programmability.
+    \end{itemize}
+\end{frame}
+
+% --- Bottlenecks ---
+\begin{frame}{Bottlenecks in SDN}
+    SDN's centralized design introduces several performance bottlenecks:
+    \begin{itemize}
+        \item \textbf{Controller Bottleneck}
+            \begin{itemize}
+                \item Every \textit{new} flow that has no matching rule in the switch generates a \texttt{packet\_in} message to the controller.
+                \item Under heavy traffic, the controller is flooded with \texttt{packet\_in} requests, degrading response time for the entire network.
+            \end{itemize}
+        \item \textbf{TCAM Memory Bottleneck}
+            \begin{itemize}
+                \item Flow tables are stored in \textbf{TCAM} memory, which is fast but physically limited in size.
+                \item An attacker can deliberately exhaust TCAM by generating flows with unique headers — a \textit{Slow-rate TCAM DDoS Attack}.
+                \item Once TCAM is full, switches cannot install new rules, causing traffic drops.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Bottlenecks in SDN (contd.)}
+    \begin{itemize}
+        \item \textbf{Southbound Interface Bottleneck}
+            \begin{itemize}
+                \item The SBI channel between the controller and switches carries flow rule installations, statistics polling, and \texttt{packet\_in} messages.
+                \item High-rate DDoS traffic saturates this channel, delaying legitimate flow rule updates.
+            \end{itemize}
+        \item \textbf{Scalability Bottleneck}
+            \begin{itemize}
+                \item A single controller has a finite processing capacity — as the number of switches and flows grows, response latency increases.
+                \item In distributed SDN, inconsistent network state across controllers can cause \textbf{forwarding loops} or \textbf{suboptimal routing}.
+            \end{itemize}
+        \item These bottlenecks are \textbf{directly exploited by DDoS attacks}, making SDN inherently more vulnerable than traditional networks if left unmitigated.
+    \end{itemize}
+\end{frame}
+
+% ============================================================
+%  SECTION 3 — Motivation
+% ============================================================
+
+% --- Speed ---
+\begin{frame}{Speed}
+    \textbf{SDN:}
+    \begin{itemize}
+        \item The centralized controller has a \textbf{global view of the network}, enabling instantaneous flow rule updates across all switches simultaneously.
+        \item Unlike traditional networks where configuration changes propagate hop-by-hop, SDN pushes rules \textbf{network-wide in milliseconds}.
+        \item \texttt{Packet\_in} and \texttt{Flow\_mod} messages allow the controller to react to new traffic conditions in \textbf{real time}.
+    \end{itemize}
+    \textbf{AI Enhancement:}
+    \begin{itemize}
+        \item AI models analyzing flow statistics can \textbf{detect anomalies in milliseconds}, far faster than threshold-based or human-driven approaches.
+        \item Once an attack is detected, SDN's programmability allows AI to \textbf{instantly push mitigation rules} to all affected switches simultaneously — no manual intervention required.
+    \end{itemize}
+\end{frame}
+
+% --- Efficiency ---
+\begin{frame}{Efficiency}
+    \textbf{SDN:}
+    \begin{itemize}
+        \item Centralized management \textbf{eliminates redundant configurations} across individual devices, reducing operational overhead.
+        \item Flow-based forwarding allows \textbf{fine-grained traffic control} — policies can be applied at the level of individual flows rather than entire subnets.
+        \item Statistical data collection from flow tables provides \textbf{rich traffic visibility} without requiring additional monitoring hardware.
+    \end{itemize}
+    \textbf{AI Enhancement:}
+    \begin{itemize}
+        \item ML-based \textbf{feature selection} reduces the number of flow statistics needed for detection, directly lowering the computational burden on the controller.
+        \item \textbf{Targeted mitigation} — AI identifies and blocks only malicious flows, unlike entropy-based methods that block all traffic to a victim, avoiding unnecessary downtime.
+        \item Automated detection \textbf{reduces operator workload}, enabling efficient management of large-scale networks.
+    \end{itemize}
+\end{frame}
+
+% --- Reliability ---
+\begin{frame}{Reliability}
+    \textbf{SDN:}
+    \begin{itemize}
+        \item \textbf{Distributed controller deployments} provide fault tolerance — if one controller fails, others take over, reducing the Single Point of Failure risk.
+        \item The controller's \textbf{global network state database} ensures consistent forwarding decisions across all switches.
+        \item Flow rules already installed in switches \textbf{continue to operate} even during brief controller unavailability.
+    \end{itemize}
+    \textbf{AI Enhancement:}
+    \begin{itemize}
+        \item AI-based detection significantly \textbf{reduces false positives and false negatives} compared to statistical methods, ensuring legitimate traffic is never incorrectly blocked.
+        \item \textbf{Continuous learning} allows models to maintain detection accuracy even as traffic patterns shift over time.
+        \item AI can \textbf{distinguish flash crowds from DDoS attacks} — a critical reliability challenge that pure threshold or entropy methods fail at.
+    \end{itemize}
+\end{frame}
+
+% --- Adaptability ---
+\begin{frame}{Adaptability}
+    \textbf{SDN:}
+    \begin{itemize}
+        \item SDN's \textbf{software-driven architecture} allows network behaviour to be reprogrammed on the fly without touching physical hardware.
+        \item New network policies can be \textbf{deployed centrally} and propagated across the entire network instantly via the controller.
+        \item Supports \textbf{heterogeneous environments} — pure SDN, hybrid SDN, and multi-domain deployments can all be managed through a unified control interface.
+    \end{itemize}
+    \textbf{AI Enhancement:}
+    \begin{itemize}
+        \item AI models can \textbf{retrain on new attack signatures} and evolving traffic patterns, overcoming the static nature of rule-based and threshold-based defenses.
+        \item \textbf{Reinforcement learning} approaches can autonomously adapt mitigation strategies based on feedback from the network state.
+        \item Addresses the key research gap — most existing solutions are \textbf{optimized for specific environments}; AI enables generalizable, adaptive defense across diverse SDN topologies.
+    \end{itemize}
+\end{frame}
+
+% ============================================================
+%  SECTION 4 — Existing Solutions
+% ============================================================
+
+% --- Statistical Methods ---
+\begin{frame}{Statistical Methods}
+    Statistical methods analyze \textbf{flow-level traffic metrics} collected from the SDN controller and switches to detect anomalies.
+    \begin{itemize}
+        \item \textbf{How it works:}
+            \begin{itemize}
+                \item Traffic features such as \textit{packet rate, byte count, flow count, and destination IP distribution} are monitored periodically.
+                \item Anomalies are flagged when metrics deviate beyond a fixed threshold or when entropy drops significantly.
+            \end{itemize}
+        \item \textbf{Common Approaches:}
+            \begin{itemize}
+                \item Shannon Entropy, Rényi Entropy, Joint Entropy — measure randomness in destination IP distribution to detect flooding.
+                \item Traffic thresholding — flags flows exceeding predefined packet/byte rate limits.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Statistical Methods (contd.)}
+    \begin{itemize}
+        \item \textbf{Strengths:}
+            \begin{itemize}
+                \item Lightweight and computationally inexpensive.
+                \item Easy to implement directly within the SDN controller.
+                \item Effective against \textbf{high-rate flooding attacks} where traffic volumes are clearly anomalous.
+            \end{itemize}
+        \item \textbf{Limitations:}
+            \begin{itemize}
+                \item Unable to detect \textbf{low-rate and slow-rate attacks} — traffic volumes appear normal.
+                \item Cannot distinguish between \textbf{flash crowds and DDoS attacks} — both cause similar entropy drops.
+                \item Mitigation often involves \textbf{blocking all traffic} to the victim, causing legitimate downtime.
+                \item Static thresholds fail to adapt to \textbf{changing baseline traffic patterns}.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+% --- Standard ML ---
+\begin{frame}{Standard Machine Learning}
+    Standard ML approaches train classifiers on \textbf{flow-level features} extracted from the SDN controller's flow tables to distinguish attack traffic from legitimate traffic.
+    \begin{itemize}
+        \item \textbf{How it works:}
+            \begin{itemize}
+                \item Flow statistics (e.g., \textit{packet count, byte count, flow duration, inter-arrival time, protocol type}) are periodically collected.
+                \item A trained classifier labels each flow or time window as \textit{normal} or \textit{attack}.
+                \item Mitigation rules are pushed to switches for flows classified as malicious.
+            \end{itemize}
+        \item \textbf{Common Algorithms:}
+            \begin{itemize}
+                \item Decision Trees, Random Forest — interpretable, fast inference.
+                \item Support Vector Machines (SVM) — effective in high-dimensional feature spaces.
+                \item K-Nearest Neighbours (KNN) — instance-based, no training phase required.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Standard Machine Learning (contd.)}
+    \begin{itemize}
+        \item \textbf{Strengths:}
+            \begin{itemize}
+                \item Outperforms statistical methods in detecting \textbf{low-rate and application-layer attacks}.
+                \item Can handle \textbf{multi-class classification} — distinguishing between different DDoS attack types simultaneously.
+                \item Feature importance scores from models like Random Forest help \textbf{identify key traffic indicators}.
+            \end{itemize}
+        \item \textbf{Limitations:}
+            \begin{itemize}
+                \item Requires large, \textbf{labelled training datasets} — difficult to obtain for SDN-specific environments.
+                \item \textbf{Extensive feature sets} increase computational burden on the controller — a bottleneck in real deployments.
+                \item Models are \textbf{static after training} — unable to adapt to new or evolving attack patterns without retraining.
+                \item Performance degrades significantly when tested on \textbf{traffic distributions different from training data}.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+% --- Deep Learning ---
+\begin{frame}{Deep Learning}
+    Deep Learning approaches \textbf{automatically learn hierarchical traffic representations} from raw or minimally processed flow data, removing the need for manual feature engineering.
+    \begin{itemize}
+        \item \textbf{How it works:}
+            \begin{itemize}
+                \item Raw packet data or flow statistics are fed into deep neural networks that learn discriminative patterns across multiple abstraction levels.
+                \item Models are trained end-to-end — feature extraction and classification happen within the same network.
+            \end{itemize}
+        \item \textbf{Common Architectures:}
+            \begin{itemize}
+                \item \textbf{CNN} — captures spatial patterns in traffic feature matrices.
+                \item \textbf{RNN/LSTM} — models sequential and temporal dependencies in traffic flows.
+                \item \textbf{Autoencoder} — unsupervised anomaly detection by learning normal traffic reconstruction; high reconstruction error signals an attack.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Deep Learning (contd.)}
+    \begin{itemize}
+        \item \textbf{Strengths:}
+            \begin{itemize}
+                \item Superior detection accuracy on \textbf{complex, multi-vector DDoS attacks} that evade shallow classifiers.
+                \item \textbf{No manual feature engineering} — the model learns relevant representations automatically.
+                \item Autoencoders enable \textbf{zero-shot anomaly detection} — can detect previously unseen attack types.
+                \item LSTMs capture \textbf{slow-rate and low-rate attacks} by modeling traffic behavior over time.
+            \end{itemize}
+        \item \textbf{Limitations:}
+            \begin{itemize}
+                \item \textbf{High computational cost} — inference latency may be too large for real-time SDN deployments.
+                \item Requires \textbf{large amounts of training data} — SDN-specific labelled datasets are scarce.
+                \item Models are \textbf{black boxes} — difficult to interpret decisions, complicating deployment in critical infrastructure.
+                \item Still exhibit \textbf{limited adaptability} to unseen network environments without transfer learning or retraining.
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Research Questions}
+    \begin{itemize}
+        \item \textbf{RQ1:} What are the vulnerabilities in SDN architectures?
+        \begin{itemize}
+            \item Identifies exploitable weaknesses in SDN layers that enable DDoS attacks
+        \end{itemize}
+        \item \textbf{RQ2:} How are DDoS attacks against SDNs categorized?
+        \begin{itemize}
+            \item Classifies attack types based on SDN-specific characteristics
+        \end{itemize}
+        \item \textbf{RQ3:} How have DDoS detection and defense techniques evolved in SDN environments?
+        \begin{itemize}
+            \item Trajectory of methodological advancements in SDN security
+        \end{itemize}
+        \item \textbf{RQ4:} What methods detect DDoS attacks in SDN architectures?
+        \begin{itemize}
+            \item Analyzes detection schemes and categorizes them by technical approaches
+        \end{itemize}
+        \item \textbf{RQ5:} What strategies mitigate DDoS attacks in SDN architectures?
+        \begin{itemize}
+            \item Evaluates defense mechanisms and their activation methodologies
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Research Questions (contd.)}
+    \begin{itemize}
+        \item \textbf{RQ6:} What are future challenges and trends for DDoS detection/defense in SDN?
+        \begin{itemize}
+            \item Guides innovation by outlining unresolved issues and emerging directions
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+
+
+
+% ============================================================
+%  SECTION 5 — Research Gaps Found
+% ============================================================
+
+% --- Dataset Limitation ---
+\begin{frame}{Dataset Limitation }
+    A foundational gap in existing DDoS defense research is the \textbf{quality and relevance of datasets} used for training and evaluation.
+    \begin{itemize}
+        \item Most DDoS detection techniques designed for SDN are \textbf{evaluated using datasets derived from traditional network topologies}.
+        \item These datasets fail to capture \textbf{SDN-specific attack vectors}.
+        \item SDN introduces \textbf{unique attack surfaces} such as:
+        \begin{itemize}
+            \item Controller flooding
+            \item TCAM exhaustion attacks
+        \end{itemize}
+        \item These attack types are typically \textbf{absent in legacy datasets}.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Dataset Limitation (contd.)}
+    \begin{itemize}
+        \item Existing SDN-based datasets cover only a \textbf{limited range of DDoS attacks}.
+        \item Application-layer and \textbf{slow-rate attacks} are often missing.
+        \item \textbf{Flash traffic} (sudden legitimate traffic spikes) is rarely included.
+        \item Without flash traffic, models cannot distinguish:
+        \begin{itemize}
+            \item Legitimate traffic surges
+            \item Low-rate DDoS attacks
+        \end{itemize}
+        \item Datasets also lack \textbf{realistic proportions of normal vs attack traffic}, leading to models that perform well in experiments but poorly in real deployments.
+    \end{itemize}
+\end{frame}
+
+% --- Mitigation vs Detection ---
+\begin{frame}{Mitigation vs Detection}
+    A critical gap exists between \textbf{detecting} an attack and actually \textbf{stopping} it — most research focuses exclusively on detection.
+    \begin{itemize}
+        \item The majority of proposed ML and DL solutions \textbf{classify traffic as attack or normal} but do not define or implement a mitigation strategy.
+        \item Solutions that do attempt mitigation often resort to \textbf{blocking all traffic} to the victim server, causing legitimate downtime — trading one problem for another.
+        \item \textbf{Application-layer DDoS attacks} are particularly difficult to mitigate because their traffic closely resembles normal user behaviour, making selective blocking unreliable.
+        \item Most systems \textbf{identify high-rate attacks} effectively but fail to differentiate between flash traffic and low-rate attacks — leading to either missed attacks or false mitigations.
+        \item There is a lack of \textbf{closed-loop systems} where detection directly triggers precise, automated, and proportional mitigation via SDN flow rule updates.
+    \end{itemize}
+\end{frame}
+
+% --- Real-Time Latency ---
+\begin{frame}{Real-Time Latency }
+    Even highly accurate detection models are \textbf{impractical if they cannot operate within real-time constraints} of an SDN environment.
+    \begin{itemize}
+        \item Current ML solutions rely on \textbf{large feature sets}.
+        \item Feature extraction and preprocessing introduce \textbf{significant delay}.
+        \item This delay becomes a \textbf{processing bottleneck at the SDN controller}.
+        \item \textbf{Deep learning models}, although accurate, often have high inference latency.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Real-Time Latency (contd.)}
+    \begin{itemize}
+        \item Most research evaluates models \textbf{offline on static datasets}.
+        \item Real-world performance under \textbf{live high-throughput SDN traffic} is rarely validated.
+        \item Many solutions are \textbf{optimized for specific environments}.
+        \item When traffic patterns change, performance can degrade significantly.
+        \item Attack evolution requires \textbf{frequent model retraining}, introducing operational overhead and additional latency.
+    \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Limitations}
+    \begin{itemize}
+        \item A significant limitation of many existing DDoS defenses is their lack of adaptability.
+        \item Systems often employ static models that are unable to evolve in response to changing network conditions and traffic patterns, thereby compromising their effectiveness in dynamic environments.
+        \item A large number of features is also analyzed which increases the  computational burden on the SDN controller
+    \end{itemize}
+\end{frame}
+
+\end{document}
